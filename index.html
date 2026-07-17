@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Math Space Explorer - Kinder Klub</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts - Quicksand -->
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Quicksand', sans-serif;
+      background-color: #0c0f1d;
+      color: #ffffff;
+      overflow-x: hidden;
+    }
+    
+    /* Premium Neon Glows & Colors */
+    .glow-orange { filter: drop-shadow(0 0 10px #ff9933); }
+    .glow-yellow { filter: drop-shadow(0 0 10px #fad000); }
+    .glow-teal { filter: drop-shadow(0 0 10px #6acccc); }
+    .glow-pink { filter: drop-shadow(0 0 10px #e05194); }
+    .glow-coral { filter: drop-shadow(0 0 10px #ff8d85); }
+    .glow-purple { filter: drop-shadow(0 0 10px #eb96eb); }
+    .glow-green { filter: drop-shadow(0 0 10px #7ecc49); }
+
+    /* Duolingo Style 3D Buttons */
+    .btn-3d {
+      position: relative;
+      transition: all 0.1s ease;
+      transform: translateY(0);
+      border-bottom-width: 6px;
+    }
+    .btn-3d:active {
+      transform: translateY(4px);
+      border-bottom-width: 2px;
+    }
+    
+    /* Animated Mascot Bounce */
+    @keyframes bounce-gentle {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-10px) scale(1.02); }
+    }
+    .mascot-bounce {
+      animation: bounce-gentle 3s ease-in-out infinite;
+    }
+    
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.6; }
+    }
+    .bg-glow {
+      animation: pulse-glow 4s ease-in-out infinite;
+    }
+
+    /* Custom Hide scrollbar but keep functionality */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+  <!-- Main Game Container -->
+  <div class="max-w-4xl mx-auto w-full px-4 py-6 flex flex-col justify-between min-h-screen">
+    
+    <!-- HEADER -->
+    <header class="flex items-center justify-between border-b-2 border-slate-800 pb-4 mb-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-indigo-600 p-2.5 rounded-2xl border-b-4 border-indigo-800 flex items-center justify-center shadow-lg">
+          <i data-lucide="orbit" class="w-8 h-8 text-yellow-300 animate-spin" style="animation-duration: 10s;"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-teal-400 via-pink-400 to-yellow-300">
+            Math Space Explorer
+          </h1>
+          <p class="text-xs text-slate-400 tracking-wider font-bold">PREMIUM INTERACTIVE LEARNING</p>
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-3" id="header-status">
+        <!-- Dynamic active family code label -->
+      </div>
+    </header>
+
+    <!-- MAIN INTERACTIVE VIEWPORTS -->
+    <main class="flex-grow flex flex-col justify-center" id="main-content">
+      <!-- Content will render dynamically through JS to prevent compilation/blank screen errors -->
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="text-center text-xs text-slate-600 mt-6 border-t border-slate-900 pt-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+      <div>
+        <span class="font-semibold text-slate-500">Made by Kinder Klub</span>
+      </div>
+      <div class="flex items-center gap-1.5 text-slate-500 font-medium">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+        <span>Sistem Matematik Dinamik</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Firebase Config & Modules (Loaded dynamically or mocked safely) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- KALIS RALAT: Cek Kewujudan Database AI Preview ---
+    let app = null;
+    let auth = null;
+    let db = null;
+    let appId = 'kinderklub-math-space';
+    let firebaseActive = false;
+
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        appId = typeof __app_id !== 'undefined' ? __app_id : 'kinderklub-math-space';
+        firebaseActive = true;
+      }
+    } catch (e) {
+      console.warn("Sistem mengesan hos luaran (seperti GitHub Pages). Beroperasi dalam Mod Sandbox Selamat.");
+    }
+
+    // --- GAME DATABASE STATE ---
+    let currentUser = null;
+    let scoresList = [];
+    
+    // --- APP STATE VARIABLES ---
+    let currentScreen = 'welcome'; // welcome, setup, play, scoreboard, results
+    let childName = '';
+    let familyCode = '';
+    let activeFamilyCode = '';
+    
+    let selectedCategories = ['Sudut', 'Poligon Sekata', 'Poligon Sekata & Bulatan'];
+    let difficulty = 'Sederhana'; // Mudah, Sederhana, Pro
+    let questionCount = 10;
+    let gameMode = 'Biasa'; // Biasa, Cabaran (Timer)
+    
+    let questions = [];
+    let currentQuestionIndex = 0;
+    let selectedAnswer = null;
+    let isAnswered = false;
+    let userAnswersHistory = [];
+    
+    let liveCorrectCount = 0;
+    let liveWrongCount = 0;
+    let timeLeft = 240; // 4 minutes
+    let timerInterval = null;
+    
+    let mascotSpeech = "Hai! Bersedia untuk meneroka matematik ruang yang sangat menyeronokkan?";
+
+    // Premium Color Mapping matching User Request
+    const colorThemes = [
+      { hex: '#ff9933', shadow: '#cc7a29', border: 'border-[#ff9933]', bg: 'bg-[#ff9933]', text: 'text-[#ff9933]' },
+      { hex: '#fad000', shadow: '#c8a600', border: 'border-[#fad000]', bg: 'bg-[#fad000]', text: 'text-[#fad000]' },
+      { hex: '#6acccc', shadow: '#51a1a1', border: 'border-[#6acccc]', bg: 'bg-[#6acccc]', text: 'text-[#6acccc]' },
+      { hex: '#e05194', shadow: '#b34075', border: 'border-[#e05194]', bg: 'bg-[#e05194]', text: 'text-[#e05194]' },
+      { hex: '#ff8d85', shadow: '#cc706a', border: 'border-[#ff8d85]', bg: 'bg-[#ff8d85]', text: 'text-[#ff8d85]' },
+      { hex: '#eb96eb', shadow: '#bc78bc', border: 'border-[#eb96eb]', bg: 'bg-[#eb96eb]', text: 'text-[#eb96eb]' },
+      { hex: '#7ecc49', shadow: '#64a33a', border: 'border-[#7ecc49]', bg: 'bg-[#7ecc49]', text: 'text-[#7ecc49]' }
+    ];
+
+    // Sound Synthesizer (No external asset dependency)
+    const playSound = (type) => {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (type === 'tap') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(550, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.08);
+          gain.gain.setValueAtTime(0.15, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.08);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.08);
+        } else if (type === 'correct') {
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc1.type = 'triangle';
+          osc2.type = 'sine';
+          
+          osc1.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
+          osc1.frequency.setValueAtTime(659.25, ctx.currentTime + 0.1); // E5
+          osc1.frequency.setValueAtTime(783.99, ctx.currentTime + 0.2); // G5
+          osc1.frequency.setValueAtTime(1046.50, ctx.currentTime + 0.3); // C6
+
+          osc2.frequency.setValueAtTime(523.25, ctx.currentTime);
+          osc2.frequency.setValueAtTime(659.25, ctx.currentTime + 0.1);
+          osc2.frequency.setValueAtTime(783.99, ctx.currentTime + 0.2);
+          osc2.frequency.setValueAtTime(1046.50, ctx.currentTime + 0.3);
+
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.45);
+          
+          osc1.connect(gain);
+          osc2.connect(gain);
+          gain.connect(ctx.destination);
+          
+          osc1.start();
+          osc2.start();
+          osc1.stop(ctx.currentTime + 0.45);
+          osc2.stop(ctx.currentTime + 0.45);
+        } else if (type === 'incorrect') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, ctx.currentTime); // A3
+          osc.frequency.linearRampToValueAtTime(110, ctx.currentTime + 0.35); // A2
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.35);
+        } else if (type === 'tick') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1200, ctx.currentTime);
+          gain.gain.setValueAtTime(0.04, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.05);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.05);
+        }
+      } catch (e) {
+        console.warn("AudioContext block initialized safely.");
+      }
+    };
+
+    // Firebase Authentication or Safe Local Sandbox Loading
+    const initAuthFlow = async () => {
+      if (!firebaseActive) {
+        // Fallback for GitHub Pages: Load scores safely from browser memory
+        currentUser = { uid: "local-explorer" };
+        try {
+          const localData = localStorage.getItem('kinderklub_space_scores');
+          scoresList = localData ? JSON.parse(localData) : [];
+        } catch (e) {
+          scoresList = [];
+        }
+        renderApp();
+        return;
+      }
+
+      // If database variable is active (within preview system)
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (e) {
+        console.error("Auth flow failed:", e);
+      }
+    };
+
+    // Listen to Auth & Initialize Subscriptions
+    if (firebaseActive) {
+      onAuthStateChanged(auth, (usr) => {
+        if (usr) {
+          currentUser = usr;
+          subscribeToScores();
+        }
+      });
+    } else {
+      initAuthFlow();
+    }
+
+    // Realtime Scoreboard Subscriptions (Rule 1 & Rule 2: In-memory Filtering)
+    const subscribeToScores = () => {
+      if (!firebaseActive) return;
+      const q = collection(db, 'artifacts', appId, 'public', 'data', 'family_scores');
+      onSnapshot(q, (snapshot) => {
+        const list = [];
+        snapshot.forEach((doc) => {
+          list.push({ id: doc.id, ...doc.data() });
+        });
+        // Sort inside JavaScript memory (Rule 2 Compliant)
+        list.sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
+        scoresList = list;
+        renderApp();
+      }, (err) => {
+        console.error("Firestore database query error:", err);
+      });
+    };
+
+    // Initialize Auth on Startup
+    if (firebaseActive) {
+      initAuthFlow().catch(console.error);
+    }
+
+    // --- MATHEMATICS QUESTIONS ENGINE (Grade 6 Space Topic) ---
+    const generateQuestionsPool = () => {
+      const pool = [];
+      
+      if (selectedCategories.includes('Sudut')) {
+        pool.push({
+          category: 'Sudut',
+          type: 'garis_lurus',
+          questionText: 'Cari nilai sudut x pada garis lurus dalam rajah.',
+          context: 'Sudut pada garis lurus sentiasa mempunyai jumlah nilai 180 darjah.',
+          options: ['50°', '60°', '70°', '80°'],
+          answer: '70°',
+          explanation: 'Jumlah sudut garis lurus ialah 180°. Oleh itu, x = 180° - 110° = 70°.',
+          drawSvg: () => `
+            <svg width="200" height="200" viewBox="0 0 200 200" class="glow-orange">
+              <circle cx="100" cy="100" r="95" fill="#13172e" stroke="#23294c" stroke-width="2" />
+              <!-- Base Line -->
+              <line x1="25" y1="140" x2="175" y2="140" stroke="#6acccc" stroke-width="4" stroke-linecap="round" />
+              <!-- Slanted Line -->
+              <line x1="100" y1="140" x2="140" y2="50" stroke="#ff9933" stroke-width="4" stroke-linecap="round" />
+              <!-- Vertex -->
+              <circle cx="100" cy="140" r="5" fill="#ffffff" />
+              <!-- Arc -->
+              <path d="M 100 140 M 70 140 A 30 30 0 0 1 115 105" fill="none" stroke="#eb96eb" stroke-width="2" />
+              
+              <!-- Badge 110° to completely prevent line overlap -->
+              <g transform="translate(62, 110)">
+                <rect x="-22" y="-10" width="44" height="20" rx="6" fill="#0c0f1d" stroke="#eb96eb" stroke-width="1.5" />
+                <text x="0" y="4" fill="#ffffff" font-size="12" font-family="Quicksand" font-weight="bold" text-anchor="middle">110°</text>
+              </g>
+              
+              <!-- Badge x -->
+              <g transform="translate(138, 110)">
+                <rect x="-15" y="-10" width="30" height="20" rx="6" fill="#0c0f1d" stroke="#fad000" stroke-width="1.5" />
+                <text x="0" y="4" fill="#fad000" font-size="14" font-family="Quicksand" font-weight="bold" text-anchor="middle">x</text>
+              </g>
+            </svg>
+          `
+        });
+
+        pool.push({
+          category: 'Sudut',
+          type: 'sudut_refleks',
+          questionText: 'Jika sudut cakah pedalaman sebuah objek ialah 130°, berapakah saiz sudut refleks di bahagian luar penjuru itu?',
+          context: 'Sudut refleks ialah sudut yang melebihi 180° tetapi kurang daripada 360°.',
+          options: ['180°', '200°', '230°', '250°'],
+          answer: '230°',
+          explanation: 'Satu putaran lengkap mempunyai sudut 360°. Sudut refleks = 360° - 130° = 230°.',
+          drawSvg: () => `
+            <svg width="200" height="200" viewBox="0 0 200 200" class="glow-pink">
+              <circle cx="100" cy="100" r="95" fill="#13172e" stroke="#23294c" stroke-width="2" />
+              <!-- Angle arms -->
+              <line x1="100" y1="100" x2="165" y2="100" stroke="#6acccc" stroke-width="4" stroke-linecap="round" />
+              <line x1="100" y1="100" x2="65" y2="40" stroke="#ff9933" stroke-width="4" stroke-linecap="round" />
+              <!-- Vertex -->
+              <circle cx="100" cy="100" r="5" fill="#ffffff" />
+              <!-- Reflex outer angle path -->
+              <path d="M 165 100 A 65 65 0 1 1 65 40" fill="none" stroke="#e05194" stroke-width="3" stroke-dasharray="3" />
+              
+              <!-- Badge for 130° -->
+              <g transform="translate(112, 70)">
+                <rect x="-20" y="-10" width="40" height="20" rx="6" fill="#0c0f1d" stroke="#6acccc" stroke-width="1.5" />
+                <text x="0" y="4" fill="#6acccc" font-size="11" font-family="Quicksand" font-weight="bold" text-anchor="middle">130°</text>
+              </g>
+              
+              <!-- Badge for Reflex Question - Safe and separated layout -->
+              <g transform="translate(100, 160)">
+                <rect x="-60" y="-12" width="120" height="24" rx="8" fill="#0c0f1d" stroke="#e05194" stroke-width="2" />
+                <text x="0" y="4" fill="#e05194" font-size="12" font-family="Quicksand" font-weight="extrabold" text-anchor="middle">Sudut Refleks ?</text>
+              </g>
+            </svg>
+          `
+        });
+
+        pool.push({
+          category: 'Sudut',
+          type: 'segi_tiga_pedalaman',
+          questionText: 'Sebuah segi tiga mempunyai sudut 50° dan 65°. Berapakah saiz sudut pedalaman yang ketiga?',
+          context: 'Jumlah hasil tambah sudut pedalaman bagi semua jenis segi tiga ialah 180°.',
+          options: ['55°', '65°', '75°', '85°'],
+          answer: '65°',
+          explanation: 'Sudut ketiga = 180° - 50° - 65° = 65°.',
+          drawSvg: () => `
+            <svg width="200" height="200" viewBox="0 0 200 200" class="glow-green">
+              <circle cx="100" cy="100" r="95" fill="#13172e" stroke="#23294c" stroke-width="2" />
+              <!-- Triangle -->
+              <polygon points="100,35 45,145 155,145" fill="none" stroke="#7ecc49" stroke-width="4" stroke-linejoin="round" />
+              
+              <!-- Badge top vertex "?" -->
+              <g transform="translate(100, 65)">
+                <rect x="-12" y="-10" width="24" height="20" rx="6" fill="#0c0f1d" stroke="#ffffff" stroke-width="1.5" />
+                <text x="0" y="4" fill="#ffffff" font-size="13" font-family="Quicksand" font-weight="bold" text-anchor="middle">?</text>
+              </g>
+
+              <!-- Badge bottom left "50°" -->
+              <g transform="translate(75, 125)">
+                <rect x="-20" y="-10" width="40" height="20" rx="6" fill="#0c0f1d" stroke="#fad000" stroke-width="1.5" />
+                <text x="0" y="4" fill="#fad000" font-size="11" font-family="Quicksand" font-weight="bold" text-anchor="middle">50°</text>
+              </g>
+
+              <!-- Badge bottom right "65°" -->
+              <g transform="translate(125, 125)">
+                <rect x="-20" y="-10" width="40" height="20" rx="6" fill="#0c0f1d" stroke="#fad000" stroke-width="1.5" />
+                <text x="0" y="4" fill="#fad000" font-size="11" font-family="Quicksand" font-weight="bold" text-anchor="middle">65°</text>
+              </g>
+            </svg>
+          `
+        });
+      }
+
+      if (selectedCategories.includes('Poligon Sekata')) {
+        pool.push({
+          category: 'Poligon Sekata',
+          type: 'paksi_simetri_pentagon',
+          questionText: 'Berapakah bilangan paksi simetri yang terdapat pada sebuah pentagon sekata?',
+          context: 'Paksi simetri ialah garisan lipatan yang membahagi objek dengan tepat dan sama saiz.',
+          options: ['3', '4', '5', '6'],
+          answer: '5',
+          explanation: 'Bagi setiap poligon sekata, bilangan paksi simetri sentiasa bersamaan dengan bilangan sisinya. Pentagon mempunyai 5 sisi, maka ia mempunyai 5 paksi simetri.',
+          drawSvg: () => `
+            <svg width="200" height="200" viewBox="0 0 200 200" class="glow-teal">
+              <circle cx="100" cy="100" r="95" fill="#13172e" stroke="#23294c" stroke-width="2" />
+              <!-- Pentagon -->
+              <polygon points="100,35 155,75 134,140 66,140 45,75" fill="none" stroke="#6acccc" stroke-width="4" stroke-linejoin="round" />
+              <!-- Symmetry line -->
+              <line x1="100" y1="20" x2="100" y2="165" stroke="#e05194" stroke-width="2.5" stroke-dasharray="5" />
+              
+              <!-- Separated Badge Label for Symmetry -->
+              <g transform="translate(100, 165)">
+                <rect x="-45" y="-10" width="90" height="20" rx="6" fill="#0c0f1d" stroke="#e05194" stroke-width="1.5" />
+                <text x="0" y="4" fill="#e05194" font-size="11" font-family="Quicksand" font-weight="bold" text-anchor="middle">Paksi Simetri</text>
+              </g>
+            </svg>
+          `
+        });
+
+        pool.push({
+          category: 'Poligon Sekata',
+          type: 'pepenjuru_heksagon',
+          questionText: 'Kira bilangan garisan pepenjuru (diagonal) yang boleh dibina di dalam heksagon sekata.',
+          context: 'Pepenjuru menghubungkan dua bucu yang tidak bersebelahan.',
+          options: ['5', '7', '9', '12'],
+          answer: '9',
+          explanation: 'Formula pepenjuru = [n * (n - 3)] / 2. Bagi heksagon (6 sisi): [6 * (6 - 3)] / 2 = 9 pepenjuru.',
+          drawSvg: () => `
+            <svg width="200" height="200" viewBox="0 0 200 200" class="glow-purple">
+              <circle cx="100" cy="100" r="95" fill="#13172e" stroke="#23294c" stroke-width="2" />
+              <!-- Hexagon with visible diagonals -->
+              <polygon points="100,30 155,60 155,125 100,155 45,125 45,60" fill="#eb96eb" fill-opacity="0.1" stroke="#eb96eb" stroke-width="4" stroke-linejoin="round" />
+              <line x1="100" y1="30" x2="100" y2="155" stroke="#ff9933" stroke-width="1.5" opacity="0.6" />
+              <line x1="155" y1="60" x2="45" y2="125" stroke="#ff9933" stroke-width="1.5" opacity="0.6" />
+              <line x1="45" y1="60" x2="155" y2="125" stroke="#ff9933" stroke-width="1.5" opacity="0.6" />
+              
+              <!-- Centered Overlay Badge for clarity -->
+              <g transform="translate(100, 92)">
+                <rect x="-40" y="-10" width="80" height="20" rx="6" fill="#0c0f1d" stroke="#ff9933" stroke-width="1.5" />
+                <text x="0" y="4" fill="#ff9933" font-size="12" font-family="Quicksand" font-weight="bold" text-anchor="middle">Pepenjuru?</text>
+              </g>
+            </svg>
+          `
+        });
+
+        pool.push({
+          category: 'Poligon Sekata',
+          type: 'bucu_oktagon',
+          questionText: 'Apakah nama bagi poligon sekata yang mempunyai 8 sisi dan 8 bucu?',
+          context: 'Papan tanda berhenti (Stop Sign) jalan raya sering menggunakan reka bentuk poligon ini.',
+          options: ['Pentagon', 'Heksagon', 'Heptagon', 'Oktagon'],
+          answer: 'Oktagon',
+          explanation: 'Oktagon ialah nama geometri rasmi bagi poligon yang mempunyai lapan sisi sama panjang dan lapan bucu.',
+          drawSvg: () => `
+            <svg width="200" height="200" viewBox="0 0 200 200" class="glow-coral">
+              <circle cx="100" cy="100" r="95" fill="#13172e" stroke="#23294c" stroke-width="2" />
+              <!-- Octagon -->
+              <polygon points="75,35 125,35 160,70 160,120 125,155 75,155 40,120 40,70" fill="#ff8d85" fill-opacity="0.15" stroke="#ff8d85" stroke-width="5" stroke-linejoin="round" />
+              
+              <!-- Central Badge Indicator -->
+              <g transform="translate(100, 95)">
+                <rect x="-35" y="-12" width="70" height="24" rx="8" fill="#0c0f1d" stroke="#ffffff" stroke-width="2" />
+                <text x="0" y="4" fill="#ffffff" font-size="13" font-family="Quicksand" font-weight="black" text-anchor="middle">STOP</text>
+              </g>
+            </svg>
+          `
+        });
+      }
+
+      if (selectedCategories.includes('Poligon Sekata & Bulatan')) {
+        pool.push({
+          category: 'Poligon Sekata & Bulatan',
+          type: 'jejari_diameter',
+          questionText: 'Diberi jejari sebuah bulatan ialah 7 cm. Berapakah nilai diameter bagi bulatan tersebut?',
+          context: 'Diameter ialah garisan lurus yang merentasi pusat dari satu hujung lilitan ke hujung lilitan bertentangan.',
+          options: ['3.5 cm', '7 cm', '14 cm', '21 cm'],
+          answer: '14 cm',
+          explanation: 'Diameter adalah sentiasa gandaan dua kali jejari (d = 2 * r). Maka, 7 cm * 2 = 14 cm.',
+          drawSvg: () => `
+            <svg width="200" height="200" viewBox="0 0 200 200" class="glow-teal">
+              <circle cx="100" cy="100" r="95" fill="#13172e" stroke="#23294c" stroke-width="2" />
+              <circle cx="100" cy="100" r="65" fill="none" stroke="#6acccc" stroke-width="4" />
+              <!-- Center point -->
+              <circle cx="100" cy="100" r="5" fill="#fad000" />
+              <!-- Radius line -->
+              <line x1="100" y1="100" x2="165" y2="100" stroke="#fad000" stroke-width="4.5" stroke-linecap="round" />
+              <!-- Diameter extension -->
+              <line x1="100" y1="100" x2="35" y2="100" stroke="#ffffff" stroke-width="2" stroke-dasharray="4" />
+              
+              <!-- Badge for center label - fully clear of graphics -->
+              <g transform="translate(100, 125)">
+                <rect x="-25" y="-8" width="50" height="16" rx="4" fill="#0c0f1d" stroke="#ffffff" stroke-width="1" />
+                <text x="0" y="4" fill="#ffffff" font-size="10" font-family="Quicksand" text-anchor="middle">Pusat</text>
+              </g>
+              
+              <!-- Badge for radius value -->
+              <g transform="translate(132, 85)">
+                <rect x="-20" y="-10" width="40" height="20" rx="6" fill="#0c0f1d" stroke="#fad000" stroke-width="1.5" />
+                <text x="0" y="4" fill="#fad000" font-size="11" font-family="Quicksand" font-weight="bold" text-anchor="middle">7 cm</text>
+              </g>
+            </svg>
+          `
+        });
+
+        pool.push({
+          category: 'Poligon Sekata & Bulatan',
+          type: 'sektor',
+          questionText: 'Kawasan bulatan yang dibatasi oleh dua jejari dan satu lengkok dipanggil sebagai apakah?',
+          context: 'Rupa bentuknya kelihatan seperti satu potongan kek atau piza.',
+          options: ['Sektor', 'Perentas', 'Lilitan', 'Diameter'],
+          answer: 'Sektor',
+          explanation: 'Sektor ialah kawasan di dalam bulatan yang dibatasi oleh dua jejari dan sebahagian daripada lilitan bulatan (lengkok).',
+          drawSvg: () => `
+            <svg width="200" height="200" viewBox="0 0 200 200" class="glow-pink">
+              <circle cx="100" cy="100" r="95" fill="#13172e" stroke="#23294c" stroke-width="2" />
+              <circle cx="100" cy="100" r="65" fill="none" stroke="#e05194" stroke-width="2" />
+              <!-- Sector arc piece -->
+              <path d="M 100 100 L 146 54 A 65 65 0 0 0 54 54 Z" fill="#e05194" fill-opacity="0.3" stroke="#e05194" stroke-width="4" />
+              <circle cx="100" cy="100" r="4" fill="#ffffff" />
+              
+              <!-- Label Badge separated from sector wedge overlay -->
+              <g transform="translate(100, 140)">
+                <rect x="-42" y="-10" width="84" height="20" rx="6" fill="#0c0f1d" stroke="#e05194" stroke-width="1.5" />
+                <text x="0" y="4" fill="#e05194" font-size="11" font-family="Quicksand" font-weight="bold" text-anchor="middle">Kawasan ?</text>
+              </g>
+            </svg>
+          `
+        });
+
+        pool.push({
+          category: 'Poligon Sekata & Bulatan',
+          type: 'lilitan',
+          questionText: 'Apakah nama istilah bagi sempadan melengkung penuh (perimeter) bagi sebuah bulatan?',
+          context: 'Ukuran keliling bagi bentuk bulat.',
+          options: ['Jejari', 'Sektor', 'Lilitan', 'Pusat'],
+          answer: 'Lilitan',
+          explanation: 'Perimeter atau sempadan mengelilingi bulatan dikenali khusus sebagai Lilitan Bulatan.',
+          drawSvg: () => `
+            <svg width="200" height="200" viewBox="0 0 200 200" class="glow-yellow">
+              <circle cx="100" cy="100" r="95" fill="#13172e" stroke="#23294c" stroke-width="2" />
+              <!-- Outer border -->
+              <circle cx="100" cy="100" r="65" fill="none" stroke="#7ecc49" stroke-width="5" />
+              <circle cx="100" cy="100" r="65" fill="none" stroke="#fad000" stroke-width="3" stroke-dasharray="6" />
+              
+              <!-- Circumference badge overlaid centered without line cutting -->
+              <g transform="translate(100, 100)">
+                <rect x="-55" y="-12" width="110" height="24" rx="8" fill="#0c0f1d" stroke="#fad000" stroke-width="2" />
+                <text x="0" y="4" fill="#fad000" font-size="11" font-family="Quicksand" font-weight="extrabold" text-anchor="middle">Perimeter luar?</text>
+              </g>
+            </svg>
+          `
+        });
+      }
+
+      // Safe Fallback if empty
+      if (pool.length === 0) {
+        pool.push({
+          category: 'Sudut',
+          type: 'fallback',
+          questionText: 'Berapakah sudut pada satu garis lurus yang lengkap?',
+          context: 'Jumlah nilai sudut garis lurus.',
+          options: ['90°', '180°', '270°', '360°'],
+          answer: '180°',
+          explanation: 'Sudut pada satu garisan lurus adalah tepat 180 darjah.',
+          drawSvg: () => `<svg width="200" height="200" viewBox="0 0 200 200"><line x1="20" y1="100" x2="180" y2="100" stroke="#fad000" stroke-width="4"/></svg>`
+        });
+      }
+
+      return pool;
+    };
+
+    // --- GAME CONTROL FUNCTIONS ---
+    window.selectCategory = (cat) => {
+      playSound('tap');
+      if (selectedCategories.includes(cat)) {
+        if (selectedCategories.length > 1) {
+          selectedCategories = selectedCategories.filter(c => c !== cat);
+        } else {
+          mascotSpeech = "Kanak-kanak bijak, pilih sekurang-kurangnya 1 kategori ya!";
+        }
+      } else {
+        selectedCategories.push(cat);
+      }
+      renderApp();
+    };
+
+    window.selectDifficulty = (diff) => {
+      playSound('tap');
+      difficulty = diff;
+      renderApp();
+    };
+
+    window.selectQuestionCount = (count) => {
+      playSound('tap');
+      questionCount = count;
+      renderApp();
+    };
+
+    window.selectGameMode = (mode) => {
+      playSound('tap');
+      gameMode = mode;
+      renderApp();
+    };
+
+    window.saveNameInput = (val) => {
+      childName = val;
+    };
+
+    window.saveFamilyCodeInput = (val) => {
+      familyCode = val;
+    };
+
+    window.applyFamilyCode = () => {
+      playSound('tap');
+      activeFamilyCode = familyCode.trim().toUpperCase();
+      mascotSpeech = activeFamilyCode ? `Kod Keluarga "${activeFamilyCode}" telah diaktifkan!` : "Mod paparan Umum diaktifkan.";
+      renderApp();
+    };
+
+    window.goToSetup = () => {
+      playSound('tap');
+      const nameInput = document.getElementById('name-field')?.value || childName;
+      childName = nameInput.trim();
+      
+      if (!childName) {
+        mascotSpeech = "Sila tulis nama manja anda terlebih dahulu sebelum mula!";
+        renderApp();
+        return;
+      }
+      currentScreen = 'setup';
+      renderApp();
+    };
+
+    window.goToWelcome = () => {
+      playSound('tap');
+      currentScreen = 'welcome';
+      clearInterval(timerInterval);
+      renderApp();
+    };
+
+    window.goToScoreboard = () => {
+      playSound('tap');
+      currentScreen = 'scoreboard';
+      renderApp();
+    };
+
+    window.startQuiz = () => {
+      playSound('tap');
+      const rawPool = generateQuestionsPool();
+      // Shuffle & Slice to selected question count
+      const shuffled = rawPool.sort(() => 0.5 - Math.random());
+      questions = shuffled.slice(0, Math.min(questionCount, shuffled.length));
+      
+      currentQuestionIndex = 0;
+      selectedAnswer = null;
+      isAnswered = false;
+      userAnswersHistory = [];
+      liveCorrectCount = 0;
+      liveWrongCount = 0;
+
+      if (gameMode === 'Cabaran') {
+        timeLeft = 240; // 4 minutes
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          timeLeft--;
+          if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            finishQuiz();
+          } else {
+            if (timeLeft <= 10) playSound('tick');
+            const timerEl = document.getElementById('countdown-text');
+            if (timerEl) {
+              const m = Math.floor(timeLeft / 60);
+              const s = String(timeLeft % 60).padStart(2, '0');
+              timerEl.innerText = `${m}:${s}`;
+            }
+          }
+        }, 1000);
+      }
+
+      currentScreen = 'play';
+      mascotSpeech = "Selamat datang ke kuiz ruang angkasa! Fikir baik-baik sebelum jawab.";
+      renderApp();
+    };
+
+    window.chooseOption = (opt, idx) => {
+      if (isAnswered) return;
+      playSound('tap');
+      selectedAnswer = { option: opt, index: idx };
+      renderApp();
+    };
+
+    window.submitAnswer = () => {
+      if (!selectedAnswer || isAnswered) return;
+      const curQ = questions[currentQuestionIndex];
+      const isCorrect = selectedAnswer.option === curQ.answer;
+      isAnswered = true;
+
+      if (isCorrect) {
+        liveCorrectCount++;
+        playSound('correct');
+      } else {
+        liveWrongCount++;
+        playSound('incorrect');
+      }
+
+      mascotSpeech = getMascotResponse(isCorrect);
+      
+      userAnswersHistory.push({
+        question: curQ,
+        chosenAnswer: selectedAnswer.option,
+        correctAnswer: curQ.answer,
+        isCorrect: isCorrect
+      });
+
+      renderApp();
+    };
+
+    window.nextQuestion = () => {
+      playSound('tap');
+      if (currentQuestionIndex + 1 < questions.length) {
+        currentQuestionIndex++;
+        selectedAnswer = null;
+        isAnswered = false;
+        mascotSpeech = "Soalan seterusnya! Anda boleh lakukan!";
+        renderApp();
+      } else {
+        finishQuiz();
+      }
+    };
+
+    window.leaveQuiz = () => {
+      playSound('tap');
+      if (confirm("Adakah anda pasti mahu berhenti? Kemajuan semasa tidak akan disimpan.")) {
+        clearInterval(timerInterval);
+        currentScreen = 'welcome';
+        renderApp();
+      }
+    };
+
+    const finishQuiz = async () => {
+      clearInterval(timerInterval);
+      currentScreen = 'results';
+      mascotSpeech = "Luar biasa! Pengembaraan anda sudah selesai. Jom semak analisis jawapan!";
+      
+      const finalScore = liveCorrectCount;
+      const timeElapsedStr = gameMode === 'Cabaran' ? `${Math.floor((240 - timeLeft)/60)}m ${(240 - timeLeft)%60}s` : 'Biasa';
+      const payload = {
+        name: childName,
+        familyCode: activeFamilyCode ? activeFamilyCode.trim().toUpperCase() : 'UMUM',
+        score: finalScore,
+        totalQuestions: questions.length,
+        difficulty: difficulty,
+        mode: gameMode,
+        timeTaken: timeElapsedStr,
+        dateString: new Date().toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      };
+
+      // Push to Firestore dynamically if active
+      if (firebaseActive && currentUser) {
+        try {
+          const collectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'family_scores');
+          await addDoc(collectionRef, {
+            ...payload,
+            timestamp: serverTimestamp()
+          });
+        } catch (e) {
+          console.error("Gagal merekod markah ke Firestore:", e);
+        }
+      } else {
+        // Safe Local Sandbox fallback for GitHub Pages
+        try {
+          scoresList.unshift(payload);
+          localStorage.setItem('kinderklub_space_scores', JSON.stringify(scoresList));
+        } catch (e) {
+          console.warn("Storage limits or safari private mode prevented caching scores.");
+        }
+      }
+
+      renderApp();
+    };
+
+    // --- RENDER ENGINE ---
+    const renderApp = () => {
+      const main = document.getElementById('main-content');
+      const headerStatus = document.getElementById('header-status');
+      if (!main) return;
+
+      // Update Header Info Status
+      headerStatus.innerHTML = activeFamilyCode ? `
+        <div class="bg-slate-900 border border-[#e05194] text-xs py-1.5 px-3 rounded-full text-pink-300 font-semibold tracking-wide flex items-center gap-1.5 shadow-md">
+          <span class="w-2.5 h-2.5 rounded-full bg-pink-500 inline-block animate-pulse"></span>
+          Keluarga: ${activeFamilyCode}
+        </div>
+      ` : `
+        <div class="bg-slate-900 border border-slate-700 text-xs py-1.5 px-3 rounded-full text-slate-400 font-semibold flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-slate-600 inline-block"></span>
+          Sesi Umum
+        </div>
+      `;
+
+      // Filter scoreboard in-memory (Rule 2)
+      const filteredScores = scoresList.filter(sc => {
+        const queryCode = activeFamilyCode ? activeFamilyCode.trim().toUpperCase() : 'UMUM';
+        return (sc.familyCode || 'UMUM') === queryCode;
+      });
+
+      // RENDER SCREEN 1: Welcome
+      if (currentScreen === 'welcome') {
+        main.innerHTML = `
+          <div class="space-y-6">
+            
+            <!-- Mascot and Dialogue Banner -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center bg-slate-900/60 p-6 rounded-3xl border border-slate-800 backdrop-blur-md shadow-2xl relative overflow-hidden">
+              <div class="absolute -top-10 -left-10 w-40 h-40 bg-purple-600/10 rounded-full blur-3xl bg-glow"></div>
+              
+              <!-- Mascot SVG Render -->
+              <div class="md:col-span-4 flex flex-col items-center justify-center">
+                <div class="mascot-bounce relative z-10">
+                  <svg width="140" height="140" viewBox="0 0 200 200" fill="none">
+                    <circle cx="100" cy="100" r="85" fill="#13132e" stroke="#fad000" stroke-width="4" />
+                    <polygon points="100,15 125,75 185,75 135,115 155,175 100,135 45,175 65,115 15,75 75,75" fill="#ff9933" opacity="0.35" />
+                    <path d="M60 150 Q50 180 70 185 Q80 185 80 160" stroke="#ff8d85" stroke-width="8" stroke-linecap="round" />
+                    <path d="M100 155 Q100 185 110 188 Q120 185 120 158" stroke="#ff8d85" stroke-width="8" stroke-linecap="round" />
+                    <path d="M140 150 Q150 180 130 185 Q120 185 120 160" stroke="#ff8d85" stroke-width="8" stroke-linecap="round" />
+                    <circle cx="100" cy="100" r="50" fill="#eb96eb" />
+                    <circle cx="80" cy="90" r="8" fill="#ffffff" />
+                    <circle cx="80" cy="90" r="4" fill="#000000" />
+                    <circle cx="120" cy="90" r="8" fill="#ffffff" />
+                    <circle cx="120" cy="90" r="4" fill="#000000" />
+                    <ellipse cx="70" cy="105" rx="7" ry="4" fill="#ff8d85" opacity="0.8" />
+                    <ellipse cx="130" cy="105" rx="7" ry="4" fill="#ff8d85" opacity="0.8" />
+                    <path d="M92 110 Q100 120 108 110" stroke="#000000" stroke-width="4" stroke-linecap="round" fill="none" />
+                    <polygon points="100,28 105,40 118,40 108,48 112,60 100,52 88,60 92,48 82,40 95,40" fill="#fad000" class="animate-pulse" />
+                  </svg>
+                </div>
+                <div class="mt-2">
+                  <span class="text-xs font-bold text-yellow-300 tracking-wider uppercase px-3 py-1 bg-yellow-950/40 rounded-full border border-yellow-800">Kiko</span>
+                </div>
+              </div>
+
+              <!-- Input Forms & Speech Bubble -->
+              <div class="md:col-span-8 space-y-4">
+                <div class="bg-indigo-950/60 border border-indigo-800/80 p-5 rounded-2xl relative shadow-inner">
+                  <p class="text-lg font-medium text-indigo-100 italic leading-relaxed">
+                    "${mascotSpeech}"
+                  </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Nama Manja Anda</label>
+                    <input
+                      id="name-field"
+                      type="text"
+                      placeholder="Tulis nama..."
+                      value="${childName}"
+                      oninput="saveNameInput(this.value)"
+                      class="w-full bg-slate-950 border-2 border-slate-800 rounded-2xl py-3.5 px-4 text-white placeholder-slate-600 focus:border-[#6acccc] focus:outline-none transition-all font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Kod Keluarga (Trace Markah)</label>
+                    <div class="flex gap-2">
+                      <input
+                        id="family-field"
+                        type="text"
+                        placeholder="Contoh: KIPAS-123"
+                        value="${familyCode}"
+                        oninput="saveFamilyCodeInput(this.value)"
+                        class="flex-grow bg-slate-950 border-2 border-slate-800 rounded-2xl py-3.5 px-4 text-white placeholder-slate-600 focus:border-[#e05194] focus:outline-none transition-all font-semibold"
+                      />
+                      <button onclick="applyFamilyCode()" class="bg-[#e05194] hover:bg-pink-600 text-slate-950 font-bold px-4 rounded-xl text-xs uppercase tracking-wider transition-colors">
+                        Simpan
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Start Adventure / View Scoreboard cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              
+              <!-- Start Adventure Card Button -->
+              <button
+                onclick="goToSetup()"
+                class="group bg-gradient-to-r from-teal-500 to-indigo-600 border-b-8 border-indigo-800 hover:border-b-4 hover:translate-y-[4px] text-white p-8 rounded-3xl flex items-center justify-between transition-all btn-3d shadow-xl relative overflow-hidden"
+              >
+                <div class="text-left space-y-2 z-10">
+                  <span class="text-xs uppercase font-extrabold tracking-widest text-teal-200">LANGKAH PERTAMA</span>
+                  <h3 class="text-3xl font-extrabold text-white">Mula Teroka</h3>
+                  <p class="text-slate-100 text-sm max-w-xs">Suaikan topik, kuantiti soalan, dan cabaran permainan!</p>
+                </div>
+                <div class="w-16 h-16 bg-white/10 rounded-2xl flex items-center justify-center transform group-hover:scale-110 transition-transform">
+                  <i data-lucide="play" class="w-10 h-10 text-white fill-white"></i>
+                </div>
+              </button>
+
+              <!-- In-Memory Filtered Family Scoreboard List -->
+              <div class="bg-slate-900 border-2 border-slate-800 rounded-3xl p-6 flex flex-col justify-between shadow-2xl">
+                <div class="space-y-4">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <i data-lucide="trophy" class="w-6 h-6 text-[#fad000] animate-bounce"></i>
+                      <h3 class="text-xl font-bold">Papan Markah Keluarga</h3>
+                    </div>
+                    <span class="text-xs bg-slate-800 py-1 px-3 rounded-full text-slate-300 font-bold uppercase">
+                      ${activeFamilyCode ? activeFamilyCode : "UMUM"}
+                    </span>
+                  </div>
+
+                  <div class="max-h-[160px] overflow-y-auto space-y-2.5 pr-1 no-scrollbar">
+                    ${filteredScores.length === 0 ? `
+                      <div class="text-center py-8 text-slate-500 space-y-2">
+                        <i data-lucide="folder-search" class="w-8 h-8 mx-auto opacity-30"></i>
+                        <p class="text-xs">Tiada rekod disimpan untuk kod ini lagi.</p>
+                      </div>
+                    ` : filteredScores.map((sc, idx) => `
+                      <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3 flex items-center justify-between text-sm">
+                        <div class="flex items-center gap-2.5">
+                          <div class="bg-indigo-950/50 w-7 h-7 rounded-lg flex items-center justify-center font-bold text-[#fad000] border border-indigo-800 text-xs">
+                            ${idx + 1}
+                          </div>
+                          <div>
+                            <h4 class="font-bold text-white text-sm">${sc.name}</h4>
+                            <span class="text-[10px] text-slate-500 font-semibold">${sc.dateString}</span>
+                          </div>
+                        </div>
+                        <div class="text-right">
+                          <div class="font-extrabold text-teal-400 text-sm">${sc.score} / ${sc.totalQuestions}</div>
+                          <div class="text-[9px] text-slate-400">Mod ${sc.mode} (${sc.difficulty})</div>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-800 mt-4 flex items-center justify-between text-xs text-slate-500">
+                  <span>Data auto-simpan ke Cloud.</span>
+                  <button onclick="goToScoreboard()" class="text-[#6acccc] hover:underline font-bold flex items-center gap-1">
+                    Lihat Penuh <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        `;
+      }
+
+      // RENDER SCREEN 2: Game Setup Page
+      else if (currentScreen === 'setup') {
+        main.innerHTML = `
+          <div class="space-y-6">
+            
+            <button onclick="goToWelcome()" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 border-2 border-slate-800 py-2.5 px-5 rounded-2xl font-bold transition-all text-sm">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              <span>Kembali ke Utama</span>
+            </button>
+
+            <div class="bg-slate-900/60 p-6 rounded-3xl border border-slate-800 space-y-6 shadow-2xl">
+              <h3 class="text-2xl font-extrabold text-center text-transparent bg-clip-text bg-gradient-to-r from-[#6acccc] to-[#ff9933]">
+                Konfigurasi Pengembaraan Angkasa
+              </h3>
+
+              <!-- Category Choice -->
+              <div class="space-y-3">
+                <label class="block text-sm font-bold text-slate-300 uppercase tracking-wider">Kategori Topik (Boleh pilih lebih daripada satu):</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  ${[
+                    { id: 'Sudut', title: 'Sudut', desc: 'Ukuran, Refleks & Garis Lurus', col: colorThemes[0] },
+                    { id: 'Poligon Sekata', title: 'Poligon Sekata', desc: 'Paksi Simetri, Pepenjuru', col: colorThemes[2] },
+                    { id: 'Poligon Sekata & Bulatan', title: 'Poligon & Bulatan', desc: 'Jejari, Diameter & Sektor', col: colorThemes[3] }
+                  ].map(cat => {
+                    const active = selectedCategories.includes(cat.id);
+                    return `
+                      <button
+                        onclick="selectCategory('${cat.id}')"
+                        class="text-left p-4 rounded-2xl border-2 transition-all relative ${
+                          active 
+                            ? `${cat.col.border} bg-slate-900 shadow-[0_4px_15px_rgba(0,0,0,0.5)]` 
+                            : 'border-slate-800 bg-slate-950 text-slate-400 opacity-60'
+                        }"
+                      >
+                        <div class="flex items-center justify-between mb-2">
+                          <span class="font-extrabold text-sm ${active ? cat.col.text : 'text-slate-300'}">
+                            ${cat.title}
+                          </span>
+                          <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center ${active ? `${cat.col.border} ${cat.col.bg}` : 'border-slate-800'}">
+                            ${active ? '<i data-lucide="check" class="w-3 h-3 text-slate-950 font-bold"></i>' : ''}
+                          </div>
+                        </div>
+                        <p class="text-xs text-slate-400 line-clamp-2">${cat.desc}</p>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <!-- Sub Preferences Box -->
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                <!-- Difficulty -->
+                <div class="space-y-3">
+                  <label class="block text-sm font-bold text-slate-300 uppercase tracking-wider">Tahap Soalan:</label>
+                  <div class="flex flex-col gap-2.5">
+                    ${[
+                      { id: 'Mudah', desc: 'Asas & Pengenalan', col: colorThemes[6] },
+                      { id: 'Sederhana', desc: 'Aplikasi visual & Sederhana', col: colorThemes[1] },
+                      { id: 'Pro', desc: 'Penyelesaian Masalah', col: colorThemes[4] }
+                    ].map(diff => {
+                      const active = difficulty === diff.id;
+                      return `
+                        <button
+                          onclick="selectDifficulty('${diff.id}')"
+                          class="text-left p-3 rounded-xl border-2 transition-all ${
+                            active ? `${diff.col.border} bg-slate-950` : 'border-slate-800 bg-slate-950/40 text-slate-400'
+                          }"
+                        >
+                          <div class="font-bold text-xs text-white">${diff.id}</div>
+                          <span class="text-[10px] text-slate-500">${diff.desc}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <!-- Question Count -->
+                <div class="space-y-3">
+                  <label class="block text-sm font-bold text-slate-300 uppercase tracking-wider">Jumlah Soalan:</label>
+                  <div class="grid grid-cols-3 gap-2">
+                    ${[10, 25, 50].map(count => {
+                      const active = questionCount === count;
+                      return `
+                        <button
+                          onclick="selectQuestionCount(${count})"
+                          class="py-4 rounded-xl border-2 text-lg font-bold transition-all ${
+                            active ? 'border-[#6acccc] text-[#6acccc] bg-slate-950' : 'border-slate-800 bg-slate-950/40 text-slate-400'
+                          }"
+                        >
+                          ${count}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800 text-[11px] text-slate-400">
+                    Sistem akan menapis soalan mengikut jumlah pilihan anda tanpa soalan berulang.
+                  </div>
+                </div>
+
+                <!-- Mode -->
+                <div class="space-y-3">
+                  <label class="block text-sm font-bold text-slate-300 uppercase tracking-wider">Mod Permainan:</label>
+                  <div class="flex flex-col gap-3">
+                    <button
+                      onclick="selectGameMode('Biasa')"
+                      class="p-4 rounded-xl border-2 text-left transition-all ${
+                        gameMode === 'Biasa' ? 'border-[#7ecc49] bg-slate-950' : 'border-slate-800 bg-slate-950/40 opacity-70'
+                      }"
+                    >
+                      <div class="flex items-center gap-2 font-bold text-xs text-white">
+                        <i data-lucide="coffee" class="w-4 h-4 text-[#7ecc49]"></i>
+                        <span>Mod Biasa</span>
+                      </div>
+                      <span class="text-[10px] text-slate-500 block mt-0.5">Santai, tiada had masa.</span>
+                    </button>
+
+                    <button
+                      onclick="selectGameMode('Cabaran')"
+                      class="p-4 rounded-xl border-2 text-left transition-all ${
+                        gameMode === 'Cabaran' ? 'border-[#e05194] bg-slate-950' : 'border-slate-800 bg-slate-950/40 opacity-70'
+                      }"
+                    >
+                      <div class="flex items-center gap-2 font-bold text-xs text-white">
+                        <i data-lucide="zap" class="w-4 h-4 text-[#e05194] animate-pulse"></i>
+                        <span>Mod Cabaran</span>
+                      </div>
+                      <span class="text-[10px] text-slate-500 block mt-0.5">Had masa 4 minit untuk menjawab semua!</span>
+                    </button>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- Ready Button -->
+              <div class="pt-4 flex justify-center">
+                <button
+                  onclick="startQuiz()"
+                  class="w-full md:w-2/3 bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-400 hover:to-amber-500 border-b-8 border-amber-800 text-slate-950 font-extrabold text-lg py-4 rounded-2xl btn-3d shadow-lg"
+                >
+                  Buka Portal Angkasa & Mulakan!
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+        `;
+      }
+
+      // RENDER SCREEN 3: Gameplay Board
+      else if (currentScreen === 'play' && questions.length > 0) {
+        const curQ = questions[currentQuestionIndex];
+        
+        main.innerHTML = `
+          <div class="space-y-6">
+            
+            <div class="flex items-center justify-between">
+              <!-- Back button to return to menu -->
+              <button
+                onclick="leaveQuiz()"
+                class="flex items-center gap-2 bg-slate-900/80 hover:bg-red-950/40 hover:text-red-400 border border-slate-800 py-2 px-4 rounded-xl font-bold transition-all text-xs text-slate-400"
+              >
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span>Tinggalkan Kuiz</span>
+              </button>
+
+              <!-- Live animated score tracking -->
+              <div class="flex items-center gap-3">
+                <div class="bg-emerald-950/50 border border-emerald-800 px-3 py-1 rounded-xl text-emerald-400 font-bold text-xs flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                  Betul: ${liveCorrectCount}
+                </div>
+                <div class="bg-rose-950/50 border border-rose-800 px-3 py-1 rounded-xl text-rose-400 font-bold text-xs flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>
+                  Salah: ${liveWrongCount}
+                </div>
+                ${gameMode === 'Cabaran' ? `
+                  <div class="flex items-center gap-2 bg-[#e05194]/20 border border-[#e05194] px-4 py-1.5 rounded-xl text-pink-400 font-bold text-xs">
+                    <i data-lucide="timer" class="w-4 h-4 animate-pulse"></i>
+                    <span id="countdown-text">${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}</span>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Progress tracker header -->
+            <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-2">
+              <div class="flex justify-between items-center text-xs text-slate-400">
+                <span class="font-bold">Kemajuan Kuiz</span>
+                <span class="font-extrabold text-teal-400">Soalan ${currentQuestionIndex + 1} daripada ${questions.length}</span>
+              </div>
+              
+              <div class="flex gap-1 h-3 rounded-full bg-slate-950 overflow-hidden">
+                ${questions.map((_, idx) => {
+                  let barColor = 'bg-slate-800';
+                  if (idx === currentQuestionIndex) barColor = 'bg-yellow-400 animate-pulse';
+                  else if (userAnswersHistory[idx]) {
+                    barColor = userAnswersHistory[idx].isCorrect ? 'bg-[#7ecc49]' : 'bg-[#e05194]';
+                  }
+                  return `<div class="flex-grow transition-all duration-300 ${barColor}"></div>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Question Card -->
+            <div class="bg-slate-900/60 p-6 rounded-3xl border border-slate-800 backdrop-blur-md shadow-2xl space-y-6">
+              
+              <div class="flex justify-between items-center">
+                <span class="bg-[#6acccc]/20 border border-[#6acccc]/50 text-[#6acccc] text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full">
+                  ${curQ.category}
+                </span>
+                <span class="text-slate-500 text-xs">${difficulty}</span>
+              </div>
+
+              <!-- Question details and diagram -->
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                
+                <!-- SVG Drawing container with strict padding so text is never overlapped -->
+                <div class="md:col-span-5 flex justify-center bg-slate-950 p-4 rounded-2xl border border-slate-800 shadow-inner h-[230px] items-center overflow-hidden">
+                  ${curQ.drawSvg()}
+                </div>
+
+                <div class="md:col-span-7 space-y-4">
+                  <h4 class="text-lg font-bold text-white leading-relaxed">
+                    ${curQ.questionText}
+                  </h4>
+                  ${curQ.context ? `
+                    <p class="text-xs text-slate-400 italic bg-slate-950/50 p-3 rounded-lg border-l-4 border-yellow-500">
+                      ${curQ.context}
+                    </p>
+                  ` : ''}
+                </div>
+
+              </div>
+
+              <!-- Multiple Choice list (Alternating user hex-colors) -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                ${curQ.options.map((option, idx) => {
+                  const theme = colorThemes[idx % colorThemes.length];
+                  const isSelected = selectedAnswer?.index === idx;
+                  
+                  let stateStyle = `border-slate-800 bg-slate-950 hover:bg-slate-900 text-slate-200`;
+                  if (isSelected) {
+                    stateStyle = `${theme.border} bg-slate-900 shadow-[0_0_15px_rgba(255,255,255,0.05)]`;
+                  }
+                  
+                  if (isAnswered) {
+                    const isThisCorrect = option === curQ.answer;
+                    if (isThisCorrect) {
+                      stateStyle = 'border-[#7ecc49] bg-[#7ecc49]/15 text-[#7ecc49]';
+                    } else if (isSelected) {
+                      stateStyle = 'border-[#e05194] bg-[#e05194]/15 text-[#e05194]';
+                    } else {
+                      stateStyle = 'opacity-30 border-slate-900 bg-slate-950 text-slate-600';
+                    }
+                  }
+
+                  return `
+                    <button
+                      ${isAnswered ? 'disabled' : ''}
+                      onclick="chooseOption('${option}', ${idx})"
+                      class="group p-4 rounded-2xl border-2 text-left transition-all relative flex items-center justify-between ${stateStyle} ${!isAnswered ? 'hover:translate-y-[-2px] active:translate-y-[2px]' : ''}"
+                    >
+                      <div class="flex items-center gap-3">
+                        <span 
+                          style="background-color: ${theme.hex}"
+                          class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-950 font-bold text-sm shadow-md"
+                        >
+                          ${String.fromCharCode(65 + idx)}
+                        </span>
+                        <span class="font-bold text-sm">${option}</span>
+                      </div>
+                      
+                      ${isSelected && !isAnswered ? `
+                        <span class="w-4 h-4 rounded-full border-2 border-white flex items-center justify-center bg-white">
+                          <span class="w-2 h-2 bg-slate-950 rounded-full"></span>
+                        </span>
+                      ` : ''}
+                      ${isAnswered && option === curQ.answer ? `
+                        <i data-lucide="check-circle-2" class="w-5 h-5 text-[#7ecc49]"></i>
+                      ` : ''}
+                      ${isAnswered && isSelected && option !== curQ.answer ? `
+                        <i data-lucide="x-circle" class="w-5 h-5 text-[#e05194]"></i>
+                      ` : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Footer dialog & control buttons -->
+              <div class="pt-4 flex flex-col sm:flex-row items-center gap-4 justify-between border-t border-slate-800">
+                
+                <div class="flex items-center gap-3 bg-slate-950/80 p-3 rounded-2xl border border-slate-800 max-w-md w-full sm:w-auto">
+                  <div class="w-9 h-9 rounded-full bg-slate-900 flex-shrink-0 flex items-center justify-center border border-yellow-500 overflow-hidden">
+                    <svg width="30" height="30" viewBox="0 0 200 200">
+                      <circle cx="100" cy="100" r="90" fill="#e05194" />
+                      <circle cx="80" cy="90" r="10" fill="#fff" />
+                      <circle cx="120" cy="90" r="10" fill="#fff" />
+                      <path d="M90 120 Q100 130 110 120" stroke="#000" stroke-width="6" fill="none" />
+                    </svg>
+                  </div>
+                  <p class="text-[11px] text-slate-300 italic leading-snug">"${mascotSpeech}"</p>
+                </div>
+
+                <div class="w-full sm:w-auto">
+                  ${!isAnswered ? `
+                    <button
+                      ${!selectedAnswer ? 'disabled' : ''}
+                      onclick="submitAnswer()"
+                      class="w-full sm:w-48 text-slate-950 font-bold text-base py-3 px-8 rounded-2xl btn-3d shadow-lg border-b-6 transition-all ${
+                        selectedAnswer 
+                          ? 'bg-[#fad000] border-[#c8a600] hover:bg-yellow-300' 
+                          : 'bg-slate-800 border-slate-950 text-slate-500 cursor-not-allowed opacity-50'
+                      }"
+                    >
+                      Hantar Jawapan
+                    </button>
+                  ` : `
+                    <button
+                      onclick="nextQuestion()"
+                      class="w-full sm:w-48 bg-[#7ecc49] hover:bg-green-400 border-b-6 border-green-800 text-slate-950 font-bold text-base py-3 px-8 rounded-2xl btn-3d shadow-lg"
+                    >
+                      ${currentQuestionIndex + 1 === questions.length ? 'Tamat Permainan' : 'Soalan Seterusnya'}
+                    </button>
+                  `}
+                </div>
+
+              </div>
+
+            </div>
+
+          </div>
+        `;
+      }
+
+      // RENDER SCREEN 4: Results & Question Analysis
+      else if (currentScreen === 'results') {
+        const accuracy = Math.round((liveCorrectCount / questions.length) * 100);
+        
+        main.innerHTML = `
+          <div class="space-y-6">
+            
+            <div class="bg-slate-900 p-8 rounded-3xl border border-slate-800 relative overflow-hidden shadow-2xl text-center space-y-4">
+              <div class="absolute -top-12 -right-12 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl bg-glow"></div>
+              
+              <div class="w-20 h-20 bg-gradient-to-tr from-yellow-400 to-amber-500 rounded-full flex items-center justify-center mx-auto border-b-4 border-amber-700 shadow-lg">
+                <i data-lucide="award" class="w-11 h-11 text-slate-950"></i>
+              </div>
+
+              <div class="space-y-1">
+                <h2 class="text-3xl font-extrabold text-white">Syabas, ${childName}!</h2>
+                <p class="text-slate-400 text-xs">Misi penjelajahan ruang anda telah berjaya diselesaikan!</p>
+              </div>
+
+              <div class="bg-slate-950/80 p-5 rounded-2xl border border-slate-800 inline-block min-w-[280px]">
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-1">MARKAH KESELURUHAN</span>
+                <div class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-teal-400 via-yellow-300 to-pink-500">
+                  ${liveCorrectCount} / ${questions.length}
+                </div>
+                <div class="text-xs text-slate-400 mt-2">
+                  Ketepatan: <strong class="text-yellow-400">${accuracy}%</strong>
+                </div>
+              </div>
+
+              <div class="bg-indigo-950/60 p-4 rounded-xl max-w-md mx-auto border border-indigo-900 text-xs text-indigo-200 italic">
+                "${liveCorrectCount === questions.length ? "Hebat! Anda menguasai bidang ruang geometri dengan cemerlang!" : "Satu usaha murni yang baik! Jom semak analisis di bawah."}"
+              </div>
+            </div>
+
+            <!-- Complete detailed QA analysis (Shows incorrect questions + correct answers) -->
+            <div class="bg-slate-900 p-6 rounded-3xl border border-slate-800 space-y-4">
+              <div class="flex items-center gap-2">
+                <i data-lucide="file-text" class="w-5 h-5 text-[#6acccc]"></i>
+                <h3 class="text-lg font-bold">Analisis Pembelajaran</h3>
+              </div>
+
+              <div class="space-y-4 max-h-[350px] overflow-y-auto pr-1 no-scrollbar">
+                ${userAnswersHistory.map((history, idx) => `
+                  <div class="p-4 rounded-2xl border-2 ${
+                    history.isCorrect 
+                      ? 'border-emerald-950/80 bg-emerald-950/15' 
+                      : 'border-rose-950/80 bg-rose-950/15'
+                  } space-y-2.5">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-extrabold text-slate-400">SOALAN ${idx + 1}</span>
+                      <span class="font-bold px-2.5 py-0.5 rounded-full ${
+                        history.isCorrect ? 'bg-emerald-500/20 text-[#7ecc49]' : 'bg-rose-500/20 text-[#e05194]'
+                      }">
+                        ${history.isCorrect ? 'Betul' : 'Salah'}
+                      </span>
+                    </div>
+
+                    <p class="text-sm font-semibold text-white">${history.question.questionText}</p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      <div class="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800">
+                        <span class="text-slate-500 block">Jawapan Anda:</span>
+                        <span class="font-bold ${history.isCorrect ? 'text-[#7ecc49]' : 'text-[#e05194]'}">
+                          ${history.chosenAnswer}
+                        </span>
+                      </div>
+                      <div class="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800">
+                        <span class="text-slate-500 block">Jawapan Betul:</span>
+                        <span class="font-bold text-[#7ecc49]">${history.correctAnswer}</span>
+                      </div>
+                    </div>
+
+                    <div class="bg-slate-950/30 p-3 rounded-lg text-[11px] text-slate-400 border-l-2 border-indigo-500 italic">
+                      <strong>Tip Kiko:</strong> ${history.question.explanation}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Actions Footer -->
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+              <button
+                onclick="goToWelcome()"
+                class="flex-grow bg-gradient-to-r from-[#6acccc] to-indigo-600 hover:from-teal-400 hover:to-indigo-500 border-b-8 border-indigo-800 text-slate-950 font-bold text-base py-3.5 rounded-2xl btn-3d shadow-md flex items-center justify-center gap-2"
+              >
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                <span>Main Semula</span>
+              </button>
+
+              <button
+                onclick="goToScoreboard()"
+                class="flex-grow bg-slate-900 hover:bg-slate-800 border-2 border-slate-800 text-white font-bold text-base py-3.5 rounded-2xl transition-all flex items-center justify-center gap-2"
+              >
+                <i data-lucide="users" class="w-4 h-4"></i>
+                <span>Papan Markah Keluarga</span>
+              </button>
+            </div>
+
+          </div>
+        `;
+      }
+
+      // RENDER SCREEN 5: Complete Scoreboard Page
+      else if (currentScreen === 'scoreboard') {
+        main.innerHTML = `
+          <div class="space-y-6">
+            
+            <button onclick="goToWelcome()" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 border-2 border-slate-800 py-2.5 px-5 rounded-2xl font-bold transition-all text-xs">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              <span>Kembali</span>
+            </button>
+
+            <div class="bg-slate-900/60 p-6 rounded-3xl border border-slate-800 space-y-6 shadow-2xl">
+              <div class="text-center space-y-2">
+                <i data-lucide="list-ordered" class="w-10 h-10 text-yellow-400 mx-auto animate-pulse"></i>
+                <h3 class="text-2xl font-extrabold">Sejarah Markah Keluarga</h3>
+                <p class="text-slate-400 text-xs max-w-md mx-auto">
+                  Semak perkembangan dan sejarah latihan prestasi anak di bawah.
+                </p>
+              </div>
+
+              <!-- Inline family code update tool -->
+              <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 max-w-md mx-auto space-y-3">
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide text-center">Tukar / Kemas Kini Kod Keluarga</label>
+                <div class="flex gap-2">
+                  <input
+                    id="sub-family-input"
+                    type="text"
+                    placeholder="Masukkan kod baru..."
+                    value="${familyCode}"
+                    oninput="saveFamilyCodeInput(this.value)"
+                    class="flex-grow bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white placeholder-slate-600 focus:outline-none focus:border-[#e05194] text-center font-bold text-sm"
+                  />
+                  <button
+                    onclick="applyFamilyCode()"
+                    class="bg-[#e05194] hover:bg-pink-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs uppercase tracking-wider"
+                  >
+                    Simpan
+                  </button>
+                </div>
+              </div>
+
+              <!-- Score list -->
+              <div class="space-y-3 max-h-[300px] overflow-y-auto pr-1 no-scrollbar">
+                ${filteredScores.length === 0 ? `
+                  <div class="text-center py-12 text-slate-500 space-y-2">
+                    <i data-lucide="database" class="w-8 h-8 mx-auto opacity-20"></i>
+                    <p class="text-xs">Tiada sebarang rekod tersimpan ditemui untuk kod ini.</p>
+                  </div>
+                ` : filteredScores.map((sc, idx) => `
+                  <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                      <div class="w-9 h-9 bg-[#ff9933]/10 border border-[#ff9933]/30 rounded-xl flex items-center justify-center font-bold text-[#ff9933] text-sm">
+                        #${idx + 1}
+                      </div>
+                      <div>
+                        <h4 class="font-extrabold text-white text-base">${sc.name}</h4>
+                        <div class="flex flex-wrap items-center gap-2 text-[10px] text-slate-500 mt-1">
+                          <span class="bg-slate-900 px-2 py-0.5 rounded border border-slate-800 font-semibold">${sc.dateString}</span>
+                          <span class="text-slate-400">Mod ${sc.mode} (${sc.difficulty})</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="text-right flex sm:flex-col justify-between w-full sm:w-auto items-center sm:items-end border-t sm:border-t-0 pt-2 border-slate-800">
+                      <div class="text-xl font-black text-[#7ecc49]">
+                        ${sc.score} <span class="text-xs text-slate-500 font-normal">/ ${sc.totalQuestions}</span>
+                      </div>
+                      <span class="text-[10px] text-slate-400">Masa: ${sc.timeTaken}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+
+            </div>
+
+          </div>
+        `;
+      }
+
+      // Reinitialize Lucide icons dynamically to keep them clean
+      lucide.createIcons();
+    };
+
+    // Initial render
+    renderApp();
+  </script>
+</body>
+</html>
+
